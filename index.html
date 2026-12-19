@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f6fed">
+<meta name="referrer" content="no-referrer">
+<title>密碼保管箱</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔐</text></svg>">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+  :root { --bg:#f5f6f8; --card:#fff; --ink:#1d2330; --muted:#6b7280; --line:#e3e6eb; --accent:#2f6fed; --danger:#d64545; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; font-family: system-ui, -apple-system, "Microsoft JhengHei", "PingFang TC", sans-serif; background:var(--bg); color:var(--ink); }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 24px 16px calc(60px + env(safe-area-inset-bottom)); }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 14px; margin-bottom: 20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:16px; }
+  label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
+  input, textarea { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:8px; font-size:16px; font-family:inherit; background:#fff; color:var(--ink); }
+  textarea { resize: vertical; min-height: 60px; }
+  input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  button { padding:10px 14px; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--ink); font-size:14px; cursor:pointer; font-family:inherit; }
+  button:hover { background:#f0f2f5; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.primary:hover { filter: brightness(.95); }
+  button.danger { color:var(--danger); }
+  button.link { border:none; background:none; color:var(--accent); padding:4px 0; font-size:13px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .grow { flex:1; }
+  .msg { font-size:13px; margin-top:10px; min-height:18px; }
+  .msg.err { color: var(--danger); }
+  .hidden { display:none !important; }
+  .toolbar { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; align-items:center; }
+  .toolbar #search { flex:1 1 200px; }
+  .entry { border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:10px; background:#fff; }
+  .entry .site { font-weight:600; font-size:16px; }
+  .entry .url { color: var(--muted); font-size: 13px; word-break: break-all; }
+  .field { display:flex; align-items:center; gap:8px; margin-top:8px; font-size:14px; }
+  .field .k { color:var(--muted); width:42px; flex-shrink:0; }
+  .field .v { flex:1; min-width:0; font-family: ui-monospace, Consolas, monospace; word-break: break-all; }
+  .field button { padding:6px 10px; font-size:13px; }
+  .note { margin-top:8px; font-size:13px; color:var(--muted); white-space:pre-wrap; }
+  .actions { margin-top:10px; display:flex; gap:6px; justify-content:flex-end; }
+  .empty { text-align:center; color:var(--muted); padding:30px 0; }
+  .toast { position:fixed; bottom:calc(20px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); background:#1d2330; color:#fff; padding:8px 16px; border-radius:20px; font-size:14px; opacity:0; transition:opacity .2s; pointer-events:none; max-width:90vw; text-align:center; }
+  .toast.show { opacity:1; }
+  .gen { display:flex; gap:12px; align-items:center; flex-wrap:wrap; font-size:13px; color:var(--muted); margin-top:6px; }
+  .gen input[type=checkbox] { width:auto; }
+  .gen input[type=number] { width:70px; padding:4px 6px; }
+  .tip { font-size:12px; color:var(--muted); margin-top:12px; line-height:1.6; }
+  #syncState { font-size:13px; color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🔐 密碼保管箱</h1>
+  <div class="sub">所有資料以主密碼加密（AES-256-GCM）後才存放。同步到 Google 雲端硬碟的也只有加密後的資料，沒有主密碼誰都打不開。</div>
+
+  <!-- 首次設定 -->
+  <div id="setupView" class="card hidden">
+    <div id="setupCloudBox" style="border-bottom:1px solid var(--line);margin-bottom:16px;padding-bottom:16px">
+      <b>已經在其他裝置用過？</b>
+      <div class="sub" style="margin:4px 0 10px">登入同一個 Google 帳號，輸入原本的主密碼，就會載入資料並開始自動同步。</div>
+      <button class="primary" id="setupCloudBtn">☁️ 從 Google 雲端硬碟載入</button>
+      <button class="link hidden" id="setupClientIdBtn">設定 Google 用戶端 ID</button>
+    </div>
+    <h3 style="margin-top:0">第一次使用：建立主密碼</h3>
+    <div class="sub" style="margin-bottom:0">主密碼用來加密所有帳號密碼。<b>忘記主密碼將無法復原資料</b>，請務必記住。</div>
+    <label>主密碼（至少 8 個字元）</label>
+    <input id="setupPw1" type="password" autocomplete="new-password">
+    <label>再次輸入主密碼</label>
+    <input id="setupPw2" type="password" autocomplete="new-password">
+    <div class="row" style="margin-top:14px"><button class="primary" id="setupBtn">建立保管箱</button>
+      <span class="grow"></span><button id="setupImportBtn">從備份檔還原</button></div>
+    <div id="setupMsg" class="msg err"></div>
+  </div>
+
+  <!-- 解鎖 -->
+  <div id="lockView" class="card hidden">
+    <h3 style="margin-top:0">已鎖定</h3>
+    <label>請輸入主密碼</label>
+    <input id="unlockPw" type="password" autocomplete="current-password">
+    <div class="row" style="margin-top:14px"><button class="primary" id="unlockBtn">解鎖</button></div>
+    <div id="unlockMsg" class="msg err"></div>
+  </div>
+
+  <!-- 主畫面 -->
+  <div id="mainView" class="hidden">
+    <div class="toolbar">
+      <input id="search" placeholder="搜尋網站或帳號…">
+      <span id="syncState"></span>
+      <button class="primary" id="addBtn">＋ 新增</button>
+      <button id="lockBtn">鎖定</button>
+    </div>
+
+    <div id="editCard" class="card hidden">
+      <h3 id="editTitle" style="margin-top:0">新增帳號</h3>
+      <label>名稱 / 網站 *</label><input id="fSite" placeholder="例如：Gmail">
+      <label>網址</label><input id="fUrl" placeholder="https://" inputmode="url">
+      <label>帳號 *</label><input id="fUser" autocomplete="off" autocapitalize="off">
+      <label>密碼 *</label>
+      <div class="row"><input id="fPass" class="grow" type="password" autocomplete="new-password" autocapitalize="off" style="min-width:160px">
+        <button id="fShow">顯示</button><button id="fGen">產生</button></div>
+      <div class="gen">長度 <input id="gLen" type="number" min="8" max="64" value="16">
+        <label style="margin:0"><input id="gSym" type="checkbox" checked> 符號</label>
+        <label style="margin:0"><input id="gNum" type="checkbox" checked> 數字</label></div>
+      <label>備註</label><textarea id="fNote"></textarea>
+      <div class="row" style="margin-top:14px;justify-content:flex-end">
+        <button id="cancelBtn">取消</button><button class="primary" id="saveBtn">儲存</button></div>
+      <div id="editMsg" class="msg err"></div>
+    </div>
+
+    <div id="backupWarn" class="card hidden" style="border-color:#f0b429;background:#fff8e6"></div>
+
+    <div id="list"></div>
+
+    <div class="card">
+      <h3 style="margin-top:0">☁️ Google 雲端硬碟同步</h3>
+      <div id="offsiteStatus" class="sub" style="margin-bottom:10px"></div>
+      <div class="row">
+        <button class="primary" id="linkBtn">連結 Google 雲端硬碟</button>
+        <button id="syncNowBtn" class="hidden">立即同步</button>
+        <button id="unlinkBtn" class="hidden danger">取消連結</button>
+        <button class="link hidden" id="clientIdBtn">設定 Google 用戶端 ID</button>
+      </div>
+      <div class="tip">・電腦、手機都打開這個網址並連結同一個 Google 帳號，資料就會互相同步。<br>
+        ・<b>解鎖時</b>、<b>每次儲存</b>、<b>切回這個畫面時</b>（以及開著時每分鐘）都會雙向同步，各裝置的新增、修改、刪除會自動合併。<br>
+        ・資料放在雲端硬碟的「密碼保管箱」資料夾：<code>password-vault-latest.json</code>（最新）＋ 每日版本（保留 30 天）。<br>
+        ・本程式只能存取它自己建立的檔案，看不到你雲端硬碟裡的其他東西。</div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <button id="exportBtn">匯出加密備份</button>
+        <button id="importBtn">匯入備份</button>
+        <button id="changePwBtn">變更主密碼</button>
+        <span class="grow"></span>
+        <button class="danger" id="wipeBtn">清除這台裝置的資料</button>
+      </div>
+      <div class="tip">・閒置 5 分鐘（或切到背景超過 5 分鐘）會自動鎖定。<br>・備份檔是加密的，還原時需要當時的主密碼。</div>
+    </div>
+  </div>
+</div>
+<input type="file" id="fileInput" accept=".json,application/json" class="hidden">
+<div id="toast" class="toast"></div>
+
+<script>
+(() => {
+  // ====== 設定：貼上你在 Google Cloud 建立的 OAuth 用戶端 ID ======
+  const GOOGLE_CLIENT_ID = '';
+  // ================================================================
+
+  const STORE_KEY = 'pwvault.v1';
+  const LINK_KEY = 'pwvault.gdrive';        // '1' = 已連結 Google 雲端硬碟
+  const CLIENT_ID_KEY = 'pwvault.clientId'; // 未寫在程式裡時，存在這台裝置
+  const LAST_SYNC_KEY = 'pwvault.lastBackup';
+  const ITER = 600000;
+  const AUTO_LOCK_MS = 5 * 60 * 1000;
+  const REMIND_DAYS = 7, KEEP_DAYS = 30;
+  const FOLDER_NAME = '密碼保管箱';
+  const LATEST = 'password-vault-latest.json';
+  const SCOPE = 'https://www.googleapis.com/auth/drive.file';
+  const DRIVE = 'https://www.googleapis.com/drive/v3/files';
+  const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
+
+  const $ = id => document.getElementById(id);
+  const enc = new TextEncoder(), dec = new TextDecoder();
+
+  // deleted：刪除紀錄，讓刪除也能同步到其他裝置
+  // pwChanged：主密碼設定時間，各裝置主密碼不同時以較新的為準
+  let key = null, salt = null, entries = [], deleted = [], pwChanged = 0;
+  let editingId = null, lockTimer = null, lastActive = Date.now();
+  const unpack = d => Array.isArray(d) ? { entries: d, deleted: [] } : { entries: d.entries || [], deleted: d.deleted || [] };
+  const localDate = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // ---------- 加密 ----------
+  const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+  const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  async function deriveKey(password, saltBytes) {
+    const base = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: saltBytes, iterations: ITER, hash: 'SHA-256' },
+      base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  async function encryptVault(k, s, data) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, enc.encode(JSON.stringify(data)));
+    return { v: 2, iter: ITER, pwChanged, salt: b64(s), iv: b64(iv), ct: b64(ct) };
+  }
+  async function decryptVault(blob, password) {
+    const s = unb64(blob.salt);
+    const k = await deriveKey(password, s);
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(blob.iv) }, k, unb64(blob.ct));
+    return { key: k, salt: s, data: JSON.parse(dec.decode(pt)) };
+  }
+  const loadBlob = () => { try { return JSON.parse(localStorage.getItem(STORE_KEY)); } catch { return null; } };
+  async function saveLocal() {
+    localStorage.setItem(STORE_KEY, JSON.stringify(await encryptVault(key, salt, { entries, deleted })));
+  }
+  async function persist() { await saveLocal(); await syncCloud(false); }
+  function adoptVault(r, blob) {
+    key = r.key; salt = r.salt; pwChanged = blob.pwChanged || 0;
+    ({ entries, deleted } = unpack(r.data));
+  }
+
+  // ---------- 合併（每筆以最後修改時間較新者為準） ----------
+  function mergeData(a, b) {
+    const tomb = new Map();
+    [...a.deleted, ...b.deleted].forEach(t => { if (!(tomb.get(t.id) >= t.at)) tomb.set(t.id, t.at); });
+    const map = new Map();
+    [...a.entries, ...b.entries].forEach(e => { const c = map.get(e.id); if (!c || (e.updated || 0) > (c.updated || 0)) map.set(e.id, e); });
+    const merged = [...map.values()].filter(e => !(tomb.get(e.id) >= (e.updated || 0)));
+    const cutoff = Date.now() - 180 * 864e5; // 刪除紀錄保留 180 天
+    return { entries: merged, deleted: [...tomb].filter(([, at]) => at > cutoff).map(([id, at]) => ({ id, at })) };
+  }
+  const canon = d => JSON.stringify([
+    [...d.entries].sort((x, y) => x.id < y.id ? -1 : 1),
+    [...d.deleted].sort((x, y) => x.id < y.id ? -1 : 1)]);
+
+  // ---------- Google 登入（只在瀏覽器內取得暫時權杖，不經過任何伺服器） ----------
+  let token = null, tokenExp = 0, folderId = null;
+  const clientId = () => GOOGLE_CLIENT_ID || localStorage.getItem(CLIENT_ID_KEY) || '';
+  const linked = () => localStorage.getItem(LINK_KEY) === '1';
+  const hasToken = () => token && Date.now() < tokenExp - 60000;
+
+  // 必須在使用者點擊的當下「同步」呼叫，否則手機會擋下登入視窗
+  function getToken(interactive) {
+    if (hasToken()) return Promise.resolve(true);
+    if (!interactive) return Promise.resolve(false);
+    if (location.protocol === 'file:') {
+      alert('你現在是直接從電腦打開這個檔案，這樣無法登入 Google。\n請先把 index.html 放到 GitHub Pages，再用 https://你的帳號.github.io/vault/ 這種網址打開。');
+      return Promise.resolve(false);
+    }
+    if (!clientId()) { alert('尚未設定 Google 用戶端 ID，請先按「設定 Google 用戶端 ID」。'); return Promise.resolve(false); }
+    if (!window.google?.accounts?.oauth2) { alert('Google 登入元件還沒載入，請確認網路連線後再試一次。'); return Promise.resolve(false); }
+    return new Promise(res => {
+      const tc = google.accounts.oauth2.initTokenClient({
+        client_id: clientId(), scope: SCOPE,
+        callback: r => {
+          if (r.error || !google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) { res(false); return; }
+          token = r.access_token; tokenExp = Date.now() + (+r.expires_in || 3600) * 1000; res(true);
+        },
+        error_callback: () => res(false),
+      });
+      tc.requestAccessToken({ prompt: linked() ? '' : 'consent' });
+    });
+  }
+  function setClientIdPrompt() {
+    const v = prompt('請貼上在 Google Cloud 主控台建立的「OAuth 用戶端 ID」。\n（不是 Gmail 帳號！格式像：123456789012-abc123.apps.googleusercontent.com）', clientId());
+    if (v == null) return;
+    const id = v.trim();
+    if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(id)) {
+      alert('格式不正確。\n用戶端 ID 不是 Gmail 帳號，而是一串以「.apps.googleusercontent.com」結尾的代碼，\n要到 Google Cloud 主控台 →「用戶端」建立後才會拿到。');
+      return;
+    }
+    localStorage.setItem(CLIENT_ID_KEY, id); updateOffsiteUI(); toast('已儲存用戶端 ID');
+  }
+
+  // ---------- Google 雲端硬碟 ----------
+  async function api(url, opts = {}) {
+    const r = await fetch(url, { ...opts, headers: { Authorization: 'Bearer ' + token, ...(opts.headers || {}) } });
+    if (r.status === 401) { token = null; throw new Error('Google 連線已過期，請按「立即同步」重新連線。'); }
+    if (!r.ok) throw new Error(`Google 雲端硬碟回應錯誤（${r.status}）`);
+    return r;
+  }
+  async function findFiles(q) {
+    const r = await api(`${DRIVE}?q=${encodeURIComponent(q)}&spaces=drive&orderBy=modifiedTime%20desc&pageSize=200&fields=files(id%2Cname%2CmodifiedTime)`);
+    return (await r.json()).files || [];
+  }
+  async function getFolder() {
+    if (folderId) return folderId;
+    const f = await findFiles(`name='${FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+    if (f.length) return (folderId = f[0].id);
+    const r = await api(`${DRIVE}?fields=id`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: FOLDER_NAME, mimeType: 'application/vnd.google-apps.folder' }) });
+    return (folderId = (await r.json()).id);
+  }
+  async function readCloudBlob() {
+    const fid = await getFolder();
+    const f = await findFiles(`name='${LATEST}' and '${fid}' in parents and trashed=false`);
+    if (!f.length) return null;
+    return JSON.parse(await (await api(`${DRIVE}/${f[0].id}?alt=media`)).text());
+  }
+  async function upsert(name, data) {
+    const fid = await getFolder();
+    const f = await findFiles(`name='${name}' and '${fid}' in parents and trashed=false`);
+    if (f.length) {
+      await api(`${UPLOAD}/${f[0].id}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: data });
+      return;
+    }
+    const b = 'pwv' + Math.random().toString(36).slice(2);
+    const body = `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n` +
+      JSON.stringify({ name, parents: [fid], mimeType: 'application/json' }) +
+      `\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${data}\r\n--${b}--`;
+    await api(`${UPLOAD}?uploadType=multipart&fields=id`, { method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${b}` }, body });
+  }
+  async function writeCloud() {
+    const data = localStorage.getItem(STORE_KEY);
+    await upsert(LATEST, data);
+    await upsert(`password-vault-${localDate(new Date())}.json`, data);
+    // 每日版本保留 30 天，較舊的移到垃圾桶
+    const cutoff = localDate(new Date(Date.now() - KEEP_DAYS * 864e5));
+    const fid = await getFolder();
+    for (const f of await findFiles(`'${fid}' in parents and name contains 'password-vault-20' and trashed=false`)) {
+      const m = f.name.match(/^password-vault-(\d{4}-\d{2}-\d{2})\.json$/);
+      if (m && m[1] < cutoff) await api(`${DRIVE}/${f.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: '{"trashed":true}' });
+    }
+  }
+
+  // 解開雲端資料。主密碼不同時（在其他裝置變更過），以較新設定的主密碼為準
+  async function openCloud(blob, pw, interactive) {
+    if (blob.salt === b64(salt)) {
+      const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(blob.iv) }, key, unb64(blob.ct));
+      return { data: unpack(JSON.parse(dec.decode(pt))), keyDiff: false, adopted: false };
+    }
+    const tries = pw ? [pw] : [];
+    for (let i = 0; i < 3; i++) {
+      let p = tries.shift(); const asked = p == null;
+      if (asked) {
+        if (!interactive) return null;
+        p = prompt('雲端資料的主密碼和這台裝置不同（可能在其他裝置變更過）。\n請輸入雲端資料的主密碼：');
+        if (p == null) return null;
+      }
+      try {
+        const r = await decryptVault(blob, p);
+        const adopted = (blob.pwChanged || 0) > pwChanged;
+        if (adopted) { key = r.key; salt = r.salt; pwChanged = blob.pwChanged; }
+        return { data: unpack(r.data), keyDiff: !adopted, adopted };
+      } catch { if (asked) alert('主密碼錯誤。'); }
+    }
+    return null;
+  }
+
+  // tp：在點擊當下取得的登入結果（預設在呼叫時同步取得）
+  let syncChain = Promise.resolve();
+  function syncCloud(ask, pw, tp) {
+    if (!linked()) return Promise.resolve(false);
+    tp = tp || getToken(ask);
+    return (syncChain = syncChain.then(() => doSync(tp, ask, pw)).catch(() => false));
+  }
+  async function doSync(tp, ask, pw) {
+    if (!linked() || !key) return false;
+    try {
+      if (!(await tp)) { updateOffsiteUI('需要重新連線 Google，請按「立即同步」。'); return false; }
+      $('syncState').textContent = '同步中…';
+      const blob = await readCloudBlob();
+      const local = { entries, deleted };
+      let merged = local, cloud = null, keyDiff = false, adopted = false;
+      if (blob) {
+        const o = await openCloud(blob, pw, ask);
+        if (!o) { updateOffsiteUI('無法解開雲端資料（主密碼不同），本次沒有同步。'); return false; }
+        cloud = o.data; keyDiff = o.keyDiff; adopted = o.adopted;
+        merged = mergeData(local, cloud);
+      }
+      const m = canon(merged);
+      const localChanged = m !== canon(local);
+      if (localChanged || adopted) {
+        ({ entries, deleted } = merged);
+        await saveLocal();
+        if (key) render();
+      }
+      if (!cloud || keyDiff || m !== canon(cloud)) await writeCloud();
+      markSynced();
+      if (adopted) toast('已改用在其他裝置變更的新主密碼');
+      else if (localChanged) toast('已從雲端同步最新資料');
+      return true;
+    } catch (err) {
+      updateOffsiteUI('雲端同步失敗：' + err.message); return false;
+    }
+  }
+  function markSynced() { localStorage.setItem(LAST_SYNC_KEY, String(Date.now())); updateOffsiteUI(); }
+
+  function updateOffsiteUI(error) {
+    const last = +localStorage.getItem(LAST_SYNC_KEY) || 0;
+    const lastTxt = last ? new Date(last).toLocaleString('zh-TW') : '尚未同步';
+    const s = linked() ? '已連結 Google 雲端硬碟（資料夾「密碼保管箱」），會自動同步。'
+                       : '尚未連結。連結後，電腦和手機的資料就會互相同步。';
+    $('offsiteStatus').innerHTML = `${s}<br>最後同步：${lastTxt}${error ? `<br><span style="color:var(--danger)">${esc(error)}</span>` : ''}`;
+    $('syncState').textContent = linked() ? (error ? '⚠️ 未同步' : (last ? '☁️ 已同步' : '')) : '';
+    $('linkBtn').classList.toggle('hidden', linked());
+    $('syncNowBtn').classList.toggle('hidden', !linked());
+    $('unlinkBtn').classList.toggle('hidden', !linked());
+    $('clientIdBtn').classList.toggle('hidden', !!GOOGLE_CLIENT_ID);
+    $('setupClientIdBtn').classList.toggle('hidden', !!GOOGLE_CLIENT_ID);
+    const stale = entries.length && (!last || Date.now() - last > REMIND_DAYS * 864e5);
+    $('backupWarn').classList.toggle('hidden', !stale);
+    if (stale) $('backupWarn').innerHTML = `⚠️ ${last ? `已超過 ${REMIND_DAYS} 天沒有同步到雲端` : '你的資料還沒有任何雲端備份'}，只存在這台裝置上。` +
+      (linked() ? ' <button id="warnSyncBtn">立即同步</button>' : ' 請在下方「連結 Google 雲端硬碟」。');
+    const wb = $('warnSyncBtn'); if (wb) wb.onclick = () => $('syncNowBtn').click();
+  }
+
+  $('linkBtn').onclick = () => {
+    const tp = getToken(true);          // 一定要在點擊當下呼叫
+    tp.then(async ok => {
+      if (!ok) { updateOffsiteUI('沒有完成 Google 授權。'); return; }
+      localStorage.setItem(LINK_KEY, '1');
+      if (await syncCloud(true, undefined, tp)) toast('已連結 Google 雲端硬碟並完成同步');
+    });
+  };
+  $('syncNowBtn').onclick = async () => { if (await syncCloud(true)) toast('同步完成'); };
+  $('unlinkBtn').onclick = () => {
+    if (!confirm('取消連結後這台裝置不會再同步（雲端上的檔案不會刪除）。確定？')) return;
+    if (token && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(token, () => {});
+    token = null; folderId = null; localStorage.removeItem(LINK_KEY); updateOffsiteUI(); toast('已取消連結');
+  };
+  $('clientIdBtn').onclick = setClientIdPrompt;
+  $('setupClientIdBtn').onclick = setClientIdPrompt;
+
+  // ---------- 畫面 ----------
+  function show(view) {
+    ['setupView', 'lockView', 'mainView'].forEach(v => $(v).classList.toggle('hidden', v !== view));
+    if (view === 'lockView' && matchMedia('(pointer:fine)').matches) setTimeout(() => $('unlockPw').focus(), 0);
+  }
+  function toast(t) {
+    const el = $('toast'); el.textContent = t; el.classList.add('show');
+    clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 1800);
+  }
+  function lock() {
+    key = null; salt = null; entries = []; deleted = []; pwChanged = 0; editingId = null;
+    $('list').innerHTML = ''; $('unlockPw').value = ''; $('unlockMsg').textContent = '';
+    $('editCard').classList.add('hidden');
+    clearTimeout(lockTimer);
+    updateOffsiteUI();
+    show(loadBlob() ? 'lockView' : 'setupView');
+  }
+  function resetLockTimer() {
+    lastActive = Date.now();
+    if (!key) return;
+    clearTimeout(lockTimer);
+    lockTimer = setTimeout(() => { lock(); toast('已自動鎖定'); }, AUTO_LOCK_MS);
+  }
+  ['click', 'keydown', 'mousemove', 'touchstart'].forEach(e => document.addEventListener(e, resetLockTimer, { passive: true }));
+
+  function render() {
+    updateOffsiteUI();
+    const q = $('search').value.trim().toLowerCase();
+    const list = entries
+      .filter(e => !q || [e.site, e.user, e.url, e.note].some(x => (x || '').toLowerCase().includes(q)))
+      .sort((a, b) => a.site.localeCompare(b.site, 'zh-Hant'));
+    if (!list.length) {
+      $('list').innerHTML = `<div class="empty">${entries.length ? '找不到符合的項目' : '還沒有任何帳號，按「＋ 新增」開始。'}</div>`;
+      return;
+    }
+    $('list').innerHTML = list.map(e => `
+      <div class="entry" data-id="${e.id}">
+        <div class="site">${esc(e.site)}</div>
+        ${e.url ? `<div class="url">${esc(e.url)}</div>` : ''}
+        <div class="field"><span class="k">帳號</span><span class="v">${esc(e.user)}</span>
+          <button data-act="copyUser">複製</button></div>
+        <div class="field"><span class="k">密碼</span><span class="v pw">••••••••</span>
+          <button data-act="toggle">顯示</button><button data-act="copyPass">複製</button></div>
+        ${e.note ? `<div class="note">${esc(e.note)}</div>` : ''}
+        <div class="actions"><button data-act="edit">編輯</button><button class="danger" data-act="del">刪除</button></div>
+      </div>`).join('');
+  }
+
+  async function copy(text, label) {
+    try { await navigator.clipboard.writeText(text); }
+    catch {
+      const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t);
+      t.select(); document.execCommand('copy'); t.remove();
+    }
+    toast(`已複製${label}（30 秒後清除剪貼簿）`);
+    setTimeout(() => navigator.clipboard.writeText('').catch(() => {}), 30000);
+  }
+
+  $('list').addEventListener('click', async ev => {
+    const btn = ev.target.closest('button'); if (!btn) return;
+    const card = btn.closest('.entry'); const e = entries.find(x => x.id === card.dataset.id);
+    if (!e) return;
+    switch (btn.dataset.act) {
+      case 'copyUser': copy(e.user, '帳號'); break;
+      case 'copyPass': copy(e.pass, '密碼'); break;
+      case 'toggle': {
+        const v = card.querySelector('.pw'); const hidden = btn.textContent === '顯示';
+        v.textContent = hidden ? e.pass : '••••••••'; btn.textContent = hidden ? '隱藏' : '顯示'; break;
+      }
+      case 'edit': openEditor(e); break;
+      case 'del':
+        if (confirm(`確定刪除「${e.site}」？`)) {
+          entries = entries.filter(x => x.id !== e.id);
+          deleted.push({ id: e.id, at: Date.now() });
+          render(); toast('已刪除'); await persist();
+        }
+        break;
+    }
+  });
+
+  // ---------- 編輯 ----------
+  function openEditor(e) {
+    editingId = e ? e.id : null;
+    $('editTitle').textContent = e ? '編輯帳號' : '新增帳號';
+    $('fSite').value = e?.site || ''; $('fUrl').value = e?.url || '';
+    $('fUser').value = e?.user || ''; $('fPass').value = e?.pass || ''; $('fNote').value = e?.note || '';
+    $('fPass').type = 'password'; $('fShow').textContent = '顯示'; $('editMsg').textContent = '';
+    $('editCard').classList.remove('hidden');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  $('addBtn').onclick = () => openEditor(null);
+  $('cancelBtn').onclick = () => $('editCard').classList.add('hidden');
+  $('fShow').onclick = () => {
+    const p = $('fPass'); const h = p.type === 'password';
+    p.type = h ? 'text' : 'password'; $('fShow').textContent = h ? '隱藏' : '顯示';
+  };
+  $('fGen').onclick = () => {
+    let chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz';
+    if ($('gNum').checked) chars += '23456789';
+    if ($('gSym').checked) chars += '!@#$%^&*-_=+?';
+    const len = Math.min(64, Math.max(8, +$('gLen').value || 16));
+    const out = []; const rnd = new Uint32Array(1);
+    const limit = Math.floor(0x100000000 / chars.length) * chars.length;
+    while (out.length < len) {
+      crypto.getRandomValues(rnd);
+      if (rnd[0] < limit) out.push(chars[rnd[0] % chars.length]);
+    }
+    $('fPass').value = out.join(''); $('fPass').type = 'text'; $('fShow').textContent = '隱藏';
+  };
+  $('saveBtn').onclick = async () => {
+    const d = { site: $('fSite').value.trim(), url: $('fUrl').value.trim(), user: $('fUser').value.trim(), pass: $('fPass').value, note: $('fNote').value.trim() };
+    if (!d.site || !d.user || !d.pass) { $('editMsg').textContent = '名稱、帳號、密碼為必填。'; return; }
+    const now = Date.now();
+    const e = editingId && entries.find(x => x.id === editingId);
+    if (e) Object.assign(e, d, { updated: now });
+    else entries.push({ id: crypto.randomUUID(), ...d, created: now, updated: now });
+    $('editCard').classList.add('hidden'); render(); toast('已儲存');
+    await persist();
+  };
+  $('search').oninput = render;
+  $('lockBtn').onclick = lock;
+
+  // ---------- 建立 / 解鎖 ----------
+  $('setupBtn').onclick = async () => {
+    const a = $('setupPw1').value, b = $('setupPw2').value;
+    if (a.length < 8) { $('setupMsg').textContent = '主密碼至少需要 8 個字元。'; return; }
+    if (a !== b) { $('setupMsg').textContent = '兩次輸入的主密碼不一致。'; return; }
+    $('setupMsg').textContent = '建立中…';
+    salt = crypto.getRandomValues(new Uint8Array(16));
+    key = await deriveKey(a, salt); entries = []; deleted = []; pwChanged = Date.now();
+    await saveLocal();
+    $('setupPw1').value = $('setupPw2').value = ''; $('setupMsg').textContent = '';
+    show('mainView'); render(); resetLockTimer();
+  };
+  $('setupPw2').onkeydown = e => { if (e.key === 'Enter') $('setupBtn').click(); };
+
+  // 新裝置：從 Google 雲端硬碟載入
+  $('setupCloudBtn').onclick = () => {
+    const tp = getToken(true);          // 一定要在點擊當下呼叫
+    tp.then(async ok => {
+      if (!ok) return;
+      let blob;
+      try { blob = await readCloudBlob(); } catch (err) { alert(err.message); return; }
+      if (!blob) {
+        alert('這個 Google 帳號的雲端硬碟裡還沒有密碼保管箱的資料。\n請先在原本使用的裝置上按「連結 Google 雲端硬碟」，或在這裡建立新的保管箱。');
+        return;
+      }
+      for (;;) {
+        const pw = prompt('請輸入主密碼：'); if (pw == null) return;
+        try {
+          const r = await decryptVault(blob, pw);
+          localStorage.setItem(STORE_KEY, JSON.stringify(blob));
+          localStorage.setItem(LINK_KEY, '1');
+          adoptVault(r, blob); markSynced();
+          show('mainView'); render(); resetLockTimer(); toast(`已從雲端載入 ${entries.length} 筆`);
+          return;
+        } catch { alert('主密碼錯誤，請再試一次。'); }
+      }
+    });
+  };
+
+  $('unlockBtn').onclick = async () => {
+    const blob = loadBlob(); if (!blob) return lock();
+    const tp = linked() ? getToken(true) : null;   // 在點擊當下先向 Google 取得授權
+    const pw = $('unlockPw').value;
+    $('unlockMsg').textContent = '解鎖中…';
+    try {
+      adoptVault(await decryptVault(blob, pw), blob);
+      $('unlockPw').value = ''; $('unlockMsg').textContent = '';
+      show('mainView'); render(); resetLockTimer();
+    } catch { $('unlockMsg').textContent = '主密碼錯誤。'; $('unlockPw').select(); return; }
+    if (tp) syncCloud(true, pw, tp);
+  };
+  $('unlockPw').onkeydown = e => { if (e.key === 'Enter') $('unlockBtn').click(); };
+
+  // 切回畫面時：在背景太久就鎖定，否則同步其他裝置的變更；開著時每分鐘同步一次
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !key) return;
+    if (Date.now() - lastActive > AUTO_LOCK_MS) { lock(); return; }
+    syncCloud(false);
+  });
+  setInterval(() => { if (key && !document.hidden) syncCloud(false); }, 60000);
+
+  // ---------- 備份檔 ----------
+  $('exportBtn').onclick = () => {
+    const data = localStorage.getItem(STORE_KEY);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+    a.download = `password-vault-backup-${localDate(new Date())}.json`;
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); toast('已匯出加密備份');
+  };
+  const pickFile = () => { $('fileInput').value = ''; $('fileInput').click(); };
+  $('importBtn').onclick = pickFile; $('setupImportBtn').onclick = pickFile;
+  $('fileInput').onchange = async () => {
+    const f = $('fileInput').files[0]; if (!f) return;
+    let blob;
+    try { blob = JSON.parse(await f.text()); if (!blob.ct || !blob.salt || !blob.iv) throw 0; }
+    catch { alert('這不是有效的備份檔。'); return; }
+    const pw = prompt('請輸入這份備份的主密碼：'); if (pw == null) return;
+    let r;
+    try { r = await decryptVault(blob, pw); } catch { alert('主密碼錯誤，無法還原。'); return; }
+    const data = unpack(r.data);
+    if (key) {
+      if (!confirm(`備份中有 ${data.entries.length} 筆。\n按「確定」合併到目前資料（保留目前主密碼）。`)) return;
+      ({ entries, deleted } = mergeData({ entries, deleted }, data));
+      render(); toast('已合併備份'); await persist();
+    } else {
+      localStorage.setItem(STORE_KEY, JSON.stringify(blob));
+      adoptVault(r, blob);
+      show('mainView'); render(); resetLockTimer(); toast(`已還原 ${entries.length} 筆`);
+    }
+  };
+
+  // ---------- 變更主密碼 / 清除 ----------
+  $('changePwBtn').onclick = async () => {
+    const oldPw = prompt('請輸入目前的主密碼：'); if (oldPw == null) return;
+    try { await decryptVault(loadBlob(), oldPw); } catch { alert('目前的主密碼錯誤。'); return; }
+    const a = prompt('新的主密碼（至少 8 個字元）：'); if (a == null) return;
+    if (a.length < 8) { alert('主密碼至少需要 8 個字元。'); return; }
+    if (prompt('再次輸入新的主密碼：') !== a) { alert('兩次輸入不一致。'); return; }
+    salt = crypto.getRandomValues(new Uint8Array(16)); key = await deriveKey(a, salt); pwChanged = Date.now();
+    await saveLocal();
+    await syncCloud(true, oldPw); // 雲端仍是舊主密碼加密：用舊密碼解開後，改以新主密碼寫回
+    toast('主密碼已變更');
+  };
+  $('wipeBtn').onclick = () => {
+    if (!confirm('這會刪除「這台裝置」上的所有帳號密碼與連結設定（Google 雲端上的資料不會被刪除）。確定嗎？')) return;
+    if (prompt('請輸入「刪除」以確認：') !== '刪除') return;
+    [STORE_KEY, LINK_KEY, LAST_SYNC_KEY].forEach(k => localStorage.removeItem(k));
+    token = null; folderId = null; lock(); toast('已清除');
+  };
+
+  if (!window.crypto?.subtle) {
+    document.querySelector('.wrap').insertAdjacentHTML('beforeend',
+      '<div class="card msg err">此頁面必須透過 https 網址開啟，並使用新版 Chrome、Edge 或 Safari。</div>');
+  } else lock();
+  if (location.protocol === 'file:') {
+    document.querySelector('.sub').insertAdjacentHTML('afterend',
+      '<div class="card" style="border-color:#f0b429;background:#fff8e6;font-size:14px">⚠️ 目前是直接從電腦打開檔案，<b>無法使用 Google 雲端同步</b>。請把 index.html 上傳到 GitHub Pages，改用 https 網址打開。</div>');
+  }
+
+  // 讓瀏覽器盡量不要自動清掉本機資料
+  navigator.storage?.persist?.().catch(() => {});
+})();
+</script>
+</body>
+</html>
