@@ -33,9 +33,26 @@
   .hidden { display:none !important; }
   .toolbar { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; align-items:center; }
   .toolbar #search { flex:1 1 200px; }
-  .entry { border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:10px; background:#fff; }
-  .entry .site { font-weight:600; font-size:16px; }
-  .entry .url { color: var(--muted); font-size: 13px; word-break: break-all; }
+  select { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:8px; font-size:16px; font-family:inherit; background:#fff; color:var(--ink); }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:0 12px; }
+  @media (max-width:520px) { .two { grid-template-columns:1fr; } }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
+  .chip { padding:6px 12px; border-radius:16px; font-size:13px; }
+  .chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .chip .n { opacity:.7; margin-left:4px; }
+  .cat-h { font-size:14px; font-weight:600; color:var(--muted); margin:18px 4px 8px; }
+  .cat-h:first-child { margin-top:4px; }
+  .grp { border:1px solid var(--line); border-radius:10px; background:#fff; margin-bottom:8px; }
+  .grp > summary { list-style:none; display:flex; align-items:center; gap:8px; padding:12px 14px; cursor:pointer; flex-wrap:wrap; }
+  .grp > summary::-webkit-details-marker { display:none; }
+  .grp > summary::before { content:'▸'; color:var(--muted); transition:transform .15s; }
+  .grp[open] > summary::before { transform:rotate(90deg); }
+  .gname { font-weight:600; font-size:16px; }
+  .gcount { font-size:12px; color:var(--muted); }
+  .grp summary button { padding:4px 10px; font-size:12px; }
+  .acct { border-top:1px solid var(--line); padding:12px 14px 12px 30px; }
+  .acct-label { font-size:13px; font-weight:600; color:var(--accent); }
+  .acct .url { color:var(--muted); font-size:13px; word-break:break-all; margin-top:2px; }
   .field { display:flex; align-items:center; gap:8px; margin-top:8px; font-size:14px; }
   .field .k { color:var(--muted); width:42px; flex-shrink:0; }
   .field .v { flex:1; min-width:0; font-family: ui-monospace, Consolas, monospace; word-break: break-all; }
@@ -88,7 +105,7 @@
   <!-- 主畫面 -->
   <div id="mainView" class="hidden">
     <div class="toolbar">
-      <input id="search" placeholder="搜尋網站或帳號…">
+      <input id="search" placeholder="搜尋網站、帳號、類別…">
       <span id="syncState"></span>
       <button class="primary" id="addBtn">＋ 新增</button>
       <button id="lockBtn">鎖定</button>
@@ -96,7 +113,14 @@
 
     <div id="editCard" class="card hidden">
       <h3 id="editTitle" style="margin-top:0">新增帳號</h3>
-      <label>名稱 / 網站 *</label><input id="fSite" placeholder="例如：Gmail">
+      <div class="two">
+        <div><label>群組（網站 / 機構）*</label>
+          <input id="fSite" list="siteList" placeholder="例如：Google、國泰世華" autocomplete="off">
+          <datalist id="siteList"></datalist></div>
+        <div><label>類別 *</label><select id="fCat"></select></div>
+      </div>
+      <label>帳號名稱（選填，同一群組有多個帳號時用來分辨）</label>
+      <input id="fLabel" placeholder="例如：個人、工作用、薪轉戶、老婆的">
       <label>網址</label><input id="fUrl" placeholder="https://" inputmode="url">
       <label>帳號 *</label><input id="fUser" autocomplete="off" autocapitalize="off">
       <label>密碼 *</label>
@@ -113,6 +137,7 @@
 
     <div id="backupWarn" class="card hidden" style="border-color:#f0b429;background:#fff8e6"></div>
 
+    <div id="chips" class="chips"></div>
     <div id="list"></div>
 
     <div class="card">
@@ -418,7 +443,7 @@
   }
   function lock() {
     key = null; salt = null; entries = []; deleted = []; pwChanged = 0; editingId = null;
-    $('list').innerHTML = ''; $('unlockPw').value = ''; $('unlockMsg').textContent = '';
+    $('list').innerHTML = ''; $('chips').innerHTML = ''; $('unlockPw').value = ''; $('unlockMsg').textContent = '';
     $('editCard').classList.add('hidden');
     clearTimeout(lockTimer);
     updateOffsiteUI();
@@ -432,28 +457,107 @@
   }
   ['click', 'keydown', 'mousemove', 'touchstart'].forEach(e => document.addEventListener(e, resetLockTimer, { passive: true }));
 
+  // ---------- 類別 ----------
+  const CATS = [
+    ['網路與 Email', '🌐'], ['社群通訊', '💬'], ['銀行', '🏦'], ['支付與電子錢包', '💳'],
+    ['證券投資', '📈'], ['保險', '🛡️'], ['工作', '💼'], ['購物外送', '🛒'], ['影音娛樂', '🎬'],
+    ['政府與公共服務', '🏛️'], ['電信與生活帳單', '📱'], ['旅遊交通', '✈️'], ['學習', '🎓'], ['其他', '🏠'],
+  ];
+  const OTHER = '其他';
+  const catIcon = c => (CATS.find(x => x[0] === c) || [, '📁'])[1];
+  const catOrder = c => { if (c === '其他') return 999; const i = CATS.findIndex(x => x[0] === c); return i < 0 ? 100 : i; };
+  const catOf = e => e.cat || OTHER;
+  const sortCats = list => [...new Set(list)].sort((a, b) => catOrder(a) - catOrder(b) || a.localeCompare(b, 'zh-Hant'));
+  const allCats = () => sortCats([...CATS.map(x => x[0]), ...entries.map(catOf)]);
+  // 依名稱自動猜類別（順序有意義：較精確的放前面）
+  const GUESS = [
+    [/line ?pay|街口|全支付|悠遊付|paypal|apple ?pay|google ?pay|全盈|icash|橘子支付|一卡通|支付寶/i, '支付與電子錢包'],
+    [/證券|券商|期貨|基金|投資|復委託|firstrade|interactive brokers|嘉信/i, '證券投資'],
+    [/銀行|郵局|郵政|信用卡|農會|信用合作社|bank/i, '銀行'],
+    [/保險|人壽|產險|壽險|insurance/i, '保險'],
+    [/uber ?eats|foodpanda|蝦皮|momo|pchome|amazon|淘寶|露天|博客來|酷澎|coupang|家樂福|全聯|ikea|東森購物|樂天/i, '購物外送'],
+    [/netflix|youtube|spotify|disney|kkbox|friday|愛奇藝|steam|playstation|psn|xbox|nintendo|apple music|hbo|twitch/i, '影音娛樂'],
+    [/gmail|google|outlook|hotmail|yahoo|icloud|apple ?id|microsoft|dropbox|onedrive|proton|email|e-?mail|信箱/i, '網路與 Email'],
+    [/facebook|instagram|threads|line|twitter|tiktok|抖音|wechat|微信|discord|telegram|dcard|ptt|linkedin|小紅書|^ig$|^fb$|^x$/i, '社群通訊'],
+    [/健保|國稅|報稅|稅務|戶政|監理|自然人憑證|勞保|勞動部|政府|\.gov|地政|台灣 ?pay/i, '政府與公共服務'],
+    [/中華電信|台灣大|遠傳|亞太|台灣之星|台電|自來水|瓦斯|電信|第四台|光世代/i, '電信與生活帳單'],
+    [/航空|華航|長榮|星宇|高鐵|台鐵|airbnb|booking|agoda|klook|kkday|trip\.com|uber|飯店|旅行社|易遊網|雄獅/i, '旅遊交通'],
+    [/學校|大學|課程|coursera|udemy|hahow|學習|\.edu|多益|托福/i, '學習'],
+    [/公司|slack|teams|jira|notion|erp|人資|outlook 工作|vpn|github|gitlab|zoom/i, '工作'],
+  ];
+  const guessCat = name => (GUESS.find(([re]) => re.test(name)) || [])[1];
+  const groupKey = (cat, site) => cat + '|' + site.trim().toLowerCase();
+
+  let catFilter = '全部';
+  const openGroups = new Set();
+
   function render() {
     updateOffsiteUI();
     const q = $('search').value.trim().toLowerCase();
-    const list = entries
-      .filter(e => !q || [e.site, e.user, e.url, e.note].some(x => (x || '').toLowerCase().includes(q)))
-      .sort((a, b) => a.site.localeCompare(b.site, 'zh-Hant'));
-    if (!list.length) {
+    const pool = entries.filter(e => !q ||
+      [e.site, e.user, e.url, e.note, e.label, catOf(e)].some(x => (x || '').toLowerCase().includes(q)));
+
+    // 類別篩選按鈕
+    const counts = {};
+    pool.forEach(e => { counts[catOf(e)] = (counts[catOf(e)] || 0) + 1; });
+    const usedCats = sortCats(Object.keys(counts));
+    if (catFilter !== '全部' && !counts[catFilter]) catFilter = '全部';
+    $('chips').innerHTML = entries.length ? [['全部', pool.length], ...usedCats.map(c => [c, counts[c]])]
+      .map(([c, n]) => `<button class="chip${c === catFilter ? ' on' : ''}" data-cat="${esc(c)}">${c === '全部' ? '' : catIcon(c) + ' '}${esc(c)}<span class="n">${n}</span></button>`).join('') : '';
+
+    const shown = pool.filter(e => catFilter === '全部' || catOf(e) === catFilter);
+    if (!shown.length) {
       $('list').innerHTML = `<div class="empty">${entries.length ? '找不到符合的項目' : '還沒有任何帳號，按「＋ 新增」開始。'}</div>`;
       return;
     }
-    $('list').innerHTML = list.map(e => `
-      <div class="entry" data-id="${e.id}">
-        <div class="site">${esc(e.site)}</div>
-        ${e.url ? `<div class="url">${esc(e.url)}</div>` : ''}
-        <div class="field"><span class="k">帳號</span><span class="v">${esc(e.user)}</span>
-          <button data-act="copyUser">複製</button></div>
-        <div class="field"><span class="k">密碼</span><span class="v pw">••••••••</span>
-          <button data-act="toggle">顯示</button><button data-act="copyPass">複製</button></div>
-        ${e.note ? `<div class="note">${esc(e.note)}</div>` : ''}
-        <div class="actions"><button data-act="edit">編輯</button><button class="danger" data-act="del">刪除</button></div>
-      </div>`).join('');
+
+    // 類別 → 群組 → 帳號
+    const tree = new Map();
+    shown.forEach(e => {
+      const c = catOf(e), k = groupKey(c, e.site);
+      if (!tree.has(c)) tree.set(c, new Map());
+      const g = tree.get(c);
+      if (!g.has(k)) g.set(k, { name: e.site.trim(), items: [] });
+      g.get(k).items.push(e);
+    });
+    let html = '';
+    for (const c of sortCats([...tree.keys()])) {
+      const groups = [...tree.get(c).entries()].sort((a, b) => a[1].name.localeCompare(b[1].name, 'zh-Hant'));
+      const n = groups.reduce((s, [, g]) => s + g.items.length, 0);
+      html += `<div class="cat-h">${catIcon(c)} ${esc(c)}　<span style="font-weight:400">${groups.length} 個群組・${n} 個帳號</span></div>`;
+      for (const [k, g] of groups) {
+        g.items.sort((a, b) => (a.label || '').localeCompare(b.label || '', 'zh-Hant') || a.user.localeCompare(b.user));
+        const open = q || openGroups.has(k);
+        const hint = g.items.length === 1 ? esc(g.items[0].label || g.items[0].user) : `${g.items.length} 個帳號`;
+        html += `<details class="grp" data-key="${esc(k)}" data-cat="${esc(c)}" data-site="${esc(g.name)}"${open ? ' open' : ''}>
+          <summary><span class="gname">${esc(g.name)}</span><span class="gcount">${hint}</span><span class="grow"></span>
+            <button data-act="addTo">＋ 帳號</button><button data-act="rename">改名</button></summary>
+          ${g.items.map(e => `
+          <div class="acct" data-id="${e.id}">
+            ${e.label ? `<div class="acct-label">${esc(e.label)}</div>` : ''}
+            ${e.url ? `<div class="url">${esc(e.url)}</div>` : ''}
+            <div class="field"><span class="k">帳號</span><span class="v">${esc(e.user)}</span>
+              <button data-act="copyUser">複製</button></div>
+            <div class="field"><span class="k">密碼</span><span class="v pw">••••••••</span>
+              <button data-act="toggle">顯示</button><button data-act="copyPass">複製</button></div>
+            ${e.note ? `<div class="note">${esc(e.note)}</div>` : ''}
+            <div class="actions"><button data-act="edit">編輯</button><button class="danger" data-act="del">刪除</button></div>
+          </div>`).join('')}
+        </details>`;
+      }
+    }
+    $('list').innerHTML = html;
   }
+
+  $('chips').addEventListener('click', ev => {
+    const b = ev.target.closest('.chip'); if (!b) return;
+    catFilter = b.dataset.cat; render();
+  });
+  // 記住哪些群組是展開的（搜尋時一律展開，不記錄）
+  $('list').addEventListener('toggle', ev => {
+    const d = ev.target; if (!d.classList?.contains('grp') || $('search').value.trim()) return;
+    d.open ? openGroups.add(d.dataset.key) : openGroups.delete(d.dataset.key);
+  }, true);
 
   async function copy(text, label) {
     try { await navigator.clipboard.writeText(text); }
@@ -467,7 +571,21 @@
 
   $('list').addEventListener('click', async ev => {
     const btn = ev.target.closest('button'); if (!btn) return;
-    const card = btn.closest('.entry'); const e = entries.find(x => x.id === card.dataset.id);
+    const grp = btn.closest('.grp');
+    if (btn.dataset.act === 'addTo' || btn.dataset.act === 'rename') {
+      ev.preventDefault(); // 不要觸發群組展開／收合
+      const { cat, site, key: k } = grp.dataset;
+      if (btn.dataset.act === 'addTo') { openEditor(null, { cat, site }); return; }
+      const name = prompt(`把群組「${site}」改名為：`, site);
+      if (name == null || !name.trim() || name.trim() === site) return;
+      const now = Date.now();
+      entries.forEach(e => { if (groupKey(catOf(e), e.site) === k) { e.site = name.trim(); e.updated = now; } });
+      if (openGroups.delete(k)) openGroups.add(groupKey(cat, name));
+      render(); toast('群組已改名'); await persist();
+      return;
+    }
+    const card = btn.closest('.acct'); if (!card) return;
+    const e = entries.find(x => x.id === card.dataset.id);
     if (!e) return;
     switch (btn.dataset.act) {
       case 'copyUser': copy(e.user, '帳號'); break;
@@ -478,7 +596,7 @@
       }
       case 'edit': openEditor(e); break;
       case 'del':
-        if (confirm(`確定刪除「${e.site}」？`)) {
+        if (confirm(`確定刪除「${e.site}」的帳號「${e.label || e.user}」？`)) {
           entries = entries.filter(x => x.id !== e.id);
           deleted.push({ id: e.id, at: Date.now() });
           render(); toast('已刪除'); await persist();
@@ -488,16 +606,42 @@
   });
 
   // ---------- 編輯 ----------
-  function openEditor(e) {
+  let catTouched = false;
+  function fillCatSelect(selected) {
+    const cats = allCats(); if (!cats.includes(selected)) cats.push(selected);
+    $('fCat').innerHTML = cats.map(c => `<option value="${esc(c)}">${catIcon(c)} ${esc(c)}</option>`).join('') +
+      '<option value="__new">＋ 自訂類別…</option>';
+    $('fCat').value = selected;
+  }
+  function openEditor(e, preset) {
     editingId = e ? e.id : null;
-    $('editTitle').textContent = e ? '編輯帳號' : '新增帳號';
-    $('fSite').value = e?.site || ''; $('fUrl').value = e?.url || '';
+    $('editTitle').textContent = e ? '編輯帳號' : (preset?.site ? `在「${preset.site}」新增帳號` : '新增帳號');
+    const cat = e ? catOf(e) : (preset?.cat || (catFilter !== '全部' ? catFilter : OTHER));
+    catTouched = !!(e || preset?.cat || catFilter !== '全部');
+    fillCatSelect(cat);
+    $('siteList').innerHTML = [...new Set(entries.map(x => x.site.trim()))].map(s => `<option value="${esc(s)}">`).join('');
+    $('fLabel').value = e?.label || '';
+    $('fSite').value = e?.site || preset?.site || ''; $('fUrl').value = e?.url || '';
     $('fUser').value = e?.user || ''; $('fPass').value = e?.pass || ''; $('fNote').value = e?.note || '';
     $('fPass').type = 'password'; $('fShow').textContent = '顯示'; $('editMsg').textContent = '';
     $('editCard').classList.remove('hidden');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   $('addBtn').onclick = () => openEditor(null);
+  // 輸入群組名稱時：已有同名群組就沿用它的類別，否則依名稱自動猜
+  $('fSite').addEventListener('input', () => {
+    if (catTouched) return;
+    const name = $('fSite').value.trim(); if (!name) return;
+    const same = entries.find(x => x.site.trim().toLowerCase() === name.toLowerCase());
+    const c = same ? catOf(same) : guessCat(name);
+    if (c) fillCatSelect(c);
+  });
+  $('fCat').onchange = () => {
+    catTouched = true;
+    if ($('fCat').value !== '__new') return;
+    const name = (prompt('新類別名稱（例如：寵物、家人、醫療）：') || '').trim();
+    fillCatSelect(name && name !== '全部' && name !== '__new' ? name : OTHER);
+  };
   $('cancelBtn').onclick = () => $('editCard').classList.add('hidden');
   $('fShow').onclick = () => {
     const p = $('fPass'); const h = p.type === 'password';
@@ -517,9 +661,12 @@
     $('fPass').value = out.join(''); $('fPass').type = 'text'; $('fShow').textContent = '隱藏';
   };
   $('saveBtn').onclick = async () => {
-    const d = { site: $('fSite').value.trim(), url: $('fUrl').value.trim(), user: $('fUser').value.trim(), pass: $('fPass').value, note: $('fNote').value.trim() };
-    if (!d.site || !d.user || !d.pass) { $('editMsg').textContent = '名稱、帳號、密碼為必填。'; return; }
+    const d = { site: $('fSite').value.trim(), cat: $('fCat').value, label: $('fLabel').value.trim(),
+      url: $('fUrl').value.trim(), user: $('fUser').value.trim(), pass: $('fPass').value, note: $('fNote').value.trim() };
+    if (!d.site || !d.user || !d.pass) { $('editMsg').textContent = '群組、帳號、密碼為必填。'; return; }
+    if (!d.cat || d.cat === '__new') d.cat = OTHER;
     const now = Date.now();
+    openGroups.add(groupKey(d.cat, d.site));
     const e = editingId && entries.find(x => x.id === editingId);
     if (e) Object.assign(e, d, { updated: now });
     else entries.push({ id: crypto.randomUUID(), ...d, created: now, updated: now });
