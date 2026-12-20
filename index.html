@@ -11,64 +11,65 @@
 <meta name="apple-mobile-web-app-title" content="密碼保管箱">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
+  body { font-size:17px; }
   :root { --bg:#f5f6f8; --card:#fff; --ink:#1d2330; --muted:#6b7280; --line:#e3e6eb; --accent:#2f6fed; --danger:#d64545; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body { margin:0; font-family: system-ui, -apple-system, "Microsoft JhengHei", "PingFang TC", sans-serif; background:var(--bg); color:var(--ink); }
   .wrap { max-width: 760px; margin: 0 auto; padding: 24px 16px calc(60px + env(safe-area-inset-bottom)); }
-  h1 { font-size: 22px; margin: 0 0 4px; }
-  .sub { color: var(--muted); font-size: 14px; margin-bottom: 20px; }
+  h1 { font-size:26px; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size:16px; margin-bottom: 20px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:16px; }
-  label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
-  input, textarea { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:8px; font-size:16px; font-family:inherit; background:#fff; color:var(--ink); }
+  label { display:block; font-size:15px; color:var(--muted); margin:10px 0 4px; }
+  input, textarea { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:8px; font-size:18px; font-family:inherit; background:#fff; color:var(--ink); }
   textarea { resize: vertical; min-height: 60px; }
   input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-  button { padding:10px 14px; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--ink); font-size:14px; cursor:pointer; font-family:inherit; }
+  button { padding:10px 14px; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--ink); font-size:16px; cursor:pointer; font-family:inherit; }
   button:hover { background:#f0f2f5; }
   button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
   button.primary:hover { filter: brightness(.95); }
   button.danger { color:var(--danger); }
-  button.link { border:none; background:none; color:var(--accent); padding:4px 0; font-size:13px; }
+  button.link { border:none; background:none; color:var(--accent); padding:4px 0; font-size:15px; }
   .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
   .grow { flex:1; }
-  .msg { font-size:13px; margin-top:10px; min-height:18px; }
+  .msg { font-size:15px; margin-top:10px; min-height:18px; }
   .msg.err { color: var(--danger); }
   .hidden { display:none !important; }
   .toolbar { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; align-items:center; }
   .toolbar #search { flex:1 1 200px; }
-  select { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:8px; font-size:16px; font-family:inherit; background:#fff; color:var(--ink); }
+  select { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:8px; font-size:18px; font-family:inherit; background:#fff; color:var(--ink); }
   .two { display:grid; grid-template-columns:1fr 1fr; gap:0 12px; }
   @media (max-width:520px) { .two { grid-template-columns:1fr; } }
   .chips { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
-  .chip { padding:6px 12px; border-radius:16px; font-size:13px; }
+  .chip { padding:6px 12px; border-radius:16px; font-size:15px; }
   .chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
   .chip .n { opacity:.7; margin-left:4px; }
-  .cat-h { font-size:14px; font-weight:600; color:var(--muted); margin:18px 4px 8px; }
+  .cat-h { font-size:16px; font-weight:600; color:var(--muted); margin:18px 4px 8px; }
   .cat-h:first-child { margin-top:4px; }
   .grp { border:1px solid var(--line); border-radius:10px; background:#fff; margin-bottom:8px; }
   .grp > summary { list-style:none; display:flex; align-items:center; gap:8px; padding:12px 14px; cursor:pointer; flex-wrap:wrap; }
   .grp > summary::-webkit-details-marker { display:none; }
   .grp > summary::before { content:'▸'; color:var(--muted); transition:transform .15s; }
   .grp[open] > summary::before { transform:rotate(90deg); }
-  .gname { font-weight:600; font-size:16px; }
-  .gcount { font-size:12px; color:var(--muted); }
-  .grp summary button { padding:4px 10px; font-size:12px; }
+  .gname { font-weight:600; font-size:18px; }
+  .gcount { font-size:14px; color:var(--muted); }
+  .grp summary button { padding:4px 10px; font-size:14px; }
   .acct { border-top:1px solid var(--line); padding:12px 14px 12px 30px; }
-  .acct-label { font-size:13px; font-weight:600; color:var(--accent); }
-  .acct .url { color:var(--muted); font-size:13px; word-break:break-all; margin-top:2px; }
-  .field { display:flex; align-items:center; gap:8px; margin-top:8px; font-size:14px; }
+  .acct-label { font-size:15px; font-weight:600; color:var(--accent); }
+  .acct .url { color:var(--muted); font-size:15px; word-break:break-all; margin-top:2px; }
+  .field { display:flex; align-items:center; gap:8px; margin-top:8px; font-size:16px; }
   .field .k { color:var(--muted); width:42px; flex-shrink:0; }
   .field .v { flex:1; min-width:0; font-family: ui-monospace, Consolas, monospace; word-break: break-all; }
-  .field button { padding:6px 10px; font-size:13px; }
-  .note { margin-top:8px; font-size:13px; color:var(--muted); white-space:pre-wrap; }
+  .field button { padding:6px 10px; font-size:15px; }
+  .note { margin-top:8px; font-size:15px; color:var(--muted); white-space:pre-wrap; }
   .actions { margin-top:10px; display:flex; gap:6px; justify-content:flex-end; }
   .empty { text-align:center; color:var(--muted); padding:30px 0; }
-  .toast { position:fixed; bottom:calc(20px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); background:#1d2330; color:#fff; padding:8px 16px; border-radius:20px; font-size:14px; opacity:0; transition:opacity .2s; pointer-events:none; max-width:90vw; text-align:center; }
+  .toast { position:fixed; bottom:calc(20px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); background:#1d2330; color:#fff; padding:8px 16px; border-radius:20px; font-size:16px; opacity:0; transition:opacity .2s; pointer-events:none; max-width:90vw; text-align:center; }
   .toast.show { opacity:1; }
-  .gen { display:flex; gap:12px; align-items:center; flex-wrap:wrap; font-size:13px; color:var(--muted); margin-top:6px; }
+  .gen { display:flex; gap:12px; align-items:center; flex-wrap:wrap; font-size:15px; color:var(--muted); margin-top:6px; }
   .gen input[type=checkbox] { width:auto; }
   .gen input[type=number] { width:70px; padding:4px 6px; }
-  .tip { font-size:12px; color:var(--muted); margin-top:12px; line-height:1.6; }
-  #syncState { font-size:13px; color:var(--muted); }
+  .tip { font-size:14px; color:var(--muted); margin-top:12px; line-height:1.6; }
+  #syncState { font-size:15px; color:var(--muted); }
 </style>
 </head>
 <body>
@@ -101,6 +102,7 @@
     <label>請輸入主密碼</label>
     <input id="unlockPw" type="password" autocomplete="current-password">
     <div class="row" style="margin-top:14px"><button class="primary" id="unlockBtn">解鎖</button></div>
+    <button class="primary hidden" id="bioUnlockBtn" style="width:100%;margin-top:14px;padding:14px;font-size:18px">🙂 使用 Face ID 解鎖</button>
     <div id="unlockMsg" class="msg err"></div>
   </div>
 
@@ -139,6 +141,7 @@
 
     <div id="backupWarn" class="card hidden" style="border-color:#f0b429;background:#fff8e6"></div>
 
+    <button class="primary hidden" id="syncPromptBtn" style="width:100%;margin-bottom:12px;padding:12px">☁️ 點一下與 Google 雲端同步</button>
     <div id="chips" class="chips"></div>
     <div id="list"></div>
 
@@ -155,6 +158,15 @@
         ・<b>解鎖時</b>、<b>每次儲存</b>、<b>切回這個畫面時</b>（以及開著時每分鐘）都會雙向同步，各裝置的新增、修改、刪除會自動合併。<br>
         ・資料放在雲端硬碟的「密碼保管箱」資料夾：<code>password-vault-latest.json</code>（最新）＋ 每日版本（保留 30 天）。<br>
         ・本程式只能存取它自己建立的檔案，看不到你雲端硬碟裡的其他東西。</div>
+    </div>
+
+    <div class="card hidden" id="bioCard">
+      <h3 style="margin-top:0">🙂 Face ID／指紋解鎖</h3>
+      <div id="bioStatus" class="sub" style="margin-bottom:10px"></div>
+      <div class="row"><button class="primary" id="bioBtn">啟用 Face ID 解鎖</button></div>
+      <div class="tip">・只對「這台裝置」有效，每台手機或電腦要各自啟用。需要 iPhone iOS 18 以上，或支援 Windows Hello 的電腦。<br>
+        ・Face ID 認不出時，可改輸入手機解鎖密碼，所以知道你手機密碼的人也能打開。<br>
+        ・主密碼仍要記住：換手機或變更主密碼後，要用主密碼解鎖再重新啟用。</div>
     </div>
 
     <div class="card">
@@ -352,7 +364,7 @@
       try {
         const r = await decryptVault(blob, p);
         const adopted = (blob.pwChanged || 0) > pwChanged;
-        if (adopted) { key = r.key; salt = r.salt; pwChanged = blob.pwChanged; }
+        if (adopted) { key = r.key; salt = r.salt; pwChanged = blob.pwChanged; sessionPw = p; }
         return { data: unpack(r.data), keyDiff: !adopted, adopted };
       } catch { if (asked) alert('主密碼錯誤。'); }
     }
@@ -444,7 +456,8 @@
     clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 1800);
   }
   function lock() {
-    key = null; salt = null; entries = []; deleted = []; pwChanged = 0; editingId = null;
+    key = null; salt = null; entries = []; deleted = []; pwChanged = 0; editingId = null; sessionPw = null; bioPending = null;
+    $('syncPromptBtn').classList.add('hidden'); updateBioUI();
     $('list').innerHTML = ''; $('chips').innerHTML = ''; $('unlockPw').value = ''; $('unlockMsg').textContent = '';
     $('editCard').classList.add('hidden');
     clearTimeout(lockTimer);
@@ -685,7 +698,7 @@
     if (a !== b) { $('setupMsg').textContent = '兩次輸入的主密碼不一致。'; return; }
     $('setupMsg').textContent = '建立中…';
     salt = crypto.getRandomValues(new Uint8Array(16));
-    key = await deriveKey(a, salt); entries = []; deleted = []; pwChanged = Date.now();
+    key = await deriveKey(a, salt); entries = []; deleted = []; pwChanged = Date.now(); sessionPw = a;
     await saveLocal();
     $('setupPw1').value = $('setupPw2').value = ''; $('setupMsg').textContent = '';
     show('mainView'); render(); resetLockTimer();
@@ -709,7 +722,7 @@
           const r = await decryptVault(blob, pw);
           localStorage.setItem(STORE_KEY, JSON.stringify(blob));
           localStorage.setItem(LINK_KEY, '1');
-          adoptVault(r, blob); markSynced();
+          adoptVault(r, blob); markSynced(); sessionPw = pw;
           show('mainView'); render(); resetLockTimer(); toast(`已從雲端載入 ${entries.length} 筆`);
           return;
         } catch { alert('主密碼錯誤，請再試一次。'); }
@@ -723,7 +736,7 @@
     const pw = $('unlockPw').value;
     $('unlockMsg').textContent = '解鎖中…';
     try {
-      adoptVault(await decryptVault(blob, pw), blob);
+      adoptVault(await decryptVault(blob, pw), blob); sessionPw = pw;
       $('unlockPw').value = ''; $('unlockMsg').textContent = '';
       show('mainView'); render(); resetLockTimer();
     } catch { $('unlockMsg').textContent = '主密碼錯誤。'; $('unlockPw').select(); return; }
@@ -738,6 +751,93 @@
     syncCloud(false);
   });
   setInterval(() => { if (key && !document.hidden) syncCloud(false); }, 60000);
+
+  // ---------- Face ID／指紋解鎖（WebAuthn 通行密鑰 + PRF 擴充） ----------
+  // 啟用時：裝置的通行密鑰產生一把只有刷臉／指紋才拿得到的金鑰，用它把主密碼加密存在這台裝置。
+  const BIO_KEY = 'pwvault.bio';
+  let sessionPw = null, bioAvailable = false, bioPending = null;
+  const loadBio = () => { try { return JSON.parse(localStorage.getItem(BIO_KEY)); } catch { return null; } };
+  (async () => {
+    try { bioAvailable = !!(window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch {}
+    updateBioUI();
+  })();
+  function updateBioUI() {
+    const on = !!loadBio();
+    $('bioCard').classList.toggle('hidden', !bioAvailable && !on);
+    $('bioStatus').textContent = on ? '✅ 已啟用：鎖定後可以用 Face ID／指紋直接解鎖。' : '尚未啟用。';
+    $('bioBtn').textContent = on ? '關閉 Face ID 解鎖' : (bioPending ? '再按一次完成設定' : '啟用 Face ID 解鎖');
+    $('bioBtn').className = on ? 'danger' : 'primary';
+    $('bioUnlockBtn').classList.toggle('hidden', !on || !!key);
+  }
+  const prfKey = bytes => crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['encrypt', 'decrypt']);
+  const prfFirst = cred => { const r = cred?.getClientExtensionResults?.().prf?.results?.first; return r ? new Uint8Array(r) : null; };
+  const bioErr = err => err?.name === 'NotAllowedError' ? '已取消或驗證失敗。' : ('無法使用：' + (err?.message || err));
+  async function saveBio(id, prfSalt, prfOut) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await prfKey(prfOut), enc.encode(sessionPw));
+    localStorage.setItem(BIO_KEY, JSON.stringify({ id: b64(id), salt: b64(prfSalt), iv: b64(iv), ct: b64(ct) }));
+    bioPending = null; updateBioUI(); toast('已啟用 Face ID 解鎖');
+  }
+  // 注意：WebAuthn 必須在點擊當下呼叫，中間不能先 await 其他東西
+  function bioGet(id, prfSalt) {
+    return navigator.credentials.get({ publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      allowCredentials: [{ type: 'public-key', id }],
+      userVerification: 'required', timeout: 60000,
+      extensions: { prf: { eval: { first: prfSalt } } } } });
+  }
+  $('bioBtn').onclick = () => {
+    if (loadBio()) {
+      if (!confirm('關閉後，這台裝置要改用主密碼解鎖。確定？')) return;
+      localStorage.removeItem(BIO_KEY); updateBioUI(); toast('已關閉 Face ID 解鎖'); return;
+    }
+    if (!sessionPw) { alert('請先按「鎖定」，再用主密碼解鎖一次，然後回來啟用。'); return; }
+    if (bioPending) { // 有些裝置建立通行密鑰時不會直接給金鑰，需要再驗證一次
+      const { id, prfSalt } = bioPending;
+      bioGet(id, prfSalt)
+        .then(c => { const o = prfFirst(c); if (!o) throw new Error('這台裝置不支援（iPhone 需 iOS 18 以上）'); return saveBio(id, prfSalt, o); })
+        .catch(err => { bioPending = null; updateBioUI(); alert(bioErr(err)); });
+      return;
+    }
+    const prfSalt = crypto.getRandomValues(new Uint8Array(32));
+    navigator.credentials.create({ publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      rp: { name: '密碼保管箱' },
+      user: { id: crypto.getRandomValues(new Uint8Array(16)), name: '密碼保管箱', displayName: '密碼保管箱' },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
+      timeout: 60000,
+      extensions: { prf: { eval: { first: prfSalt } } } } })
+    .then(async cred => {
+      const ext = cred.getClientExtensionResults().prf;
+      if (!ext?.enabled && !ext?.results) throw new Error('這台裝置或瀏覽器不支援（iPhone 需 iOS 18 以上）');
+      const id = new Uint8Array(cred.rawId), o = prfFirst(cred);
+      if (o) return saveBio(id, prfSalt, o);
+      bioPending = { id, prfSalt }; updateBioUI(); toast('請再按一次按鈕完成設定');
+    }).catch(err => alert(bioErr(err)));
+  };
+  $('bioUnlockBtn').onclick = () => {
+    const bio = loadBio(), blob = loadBlob(); if (!bio || !blob) return lock();
+    $('unlockMsg').textContent = '';
+    bioGet(unb64(bio.id), unb64(bio.salt)).then(async cred => {
+      const o = prfFirst(cred); if (!o) throw new Error('沒有取得金鑰');
+      $('unlockMsg').textContent = '解鎖中…';
+      const pw = dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(bio.iv) }, await prfKey(o), unb64(bio.ct)));
+      try { adoptVault(await decryptVault(blob, pw), blob); }
+      catch {
+        localStorage.removeItem(BIO_KEY); updateBioUI();
+        $('unlockMsg').textContent = '主密碼已經變更過，請輸入新的主密碼解鎖，再重新啟用 Face ID。'; return;
+      }
+      sessionPw = pw; $('unlockMsg').textContent = '';
+      show('mainView'); render(); resetLockTimer();
+      // Google 登入視窗必須由點擊開啟；刷臉後已不在點擊當下，所以給一個同步按鈕
+      if (linked()) { if (hasToken()) syncCloud(false, pw); else $('syncPromptBtn').classList.remove('hidden'); }
+    }).catch(err => { $('unlockMsg').textContent = bioErr(err) + ' 也可以輸入主密碼解鎖。'; });
+  };
+  $('syncPromptBtn').onclick = () => {
+    $('syncPromptBtn').classList.add('hidden');
+    syncCloud(true, sessionPw).then(ok => { if (ok) toast('同步完成'); });
+  };
 
   // ---------- 備份檔 ----------
   $('exportBtn').onclick = () => {
@@ -764,7 +864,7 @@
       render(); toast('已合併備份'); await persist();
     } else {
       localStorage.setItem(STORE_KEY, JSON.stringify(blob));
-      adoptVault(r, blob);
+      adoptVault(r, blob); sessionPw = pw;
       show('mainView'); render(); resetLockTimer(); toast(`已還原 ${entries.length} 筆`);
     }
   };
@@ -776,15 +876,17 @@
     const a = prompt('新的主密碼（至少 8 個字元）：'); if (a == null) return;
     if (a.length < 8) { alert('主密碼至少需要 8 個字元。'); return; }
     if (prompt('再次輸入新的主密碼：') !== a) { alert('兩次輸入不一致。'); return; }
-    salt = crypto.getRandomValues(new Uint8Array(16)); key = await deriveKey(a, salt); pwChanged = Date.now();
+    salt = crypto.getRandomValues(new Uint8Array(16)); key = await deriveKey(a, salt); pwChanged = Date.now(); sessionPw = a;
     await saveLocal();
+    const hadBio = !!loadBio();
+    if (hadBio) { localStorage.removeItem(BIO_KEY); updateBioUI(); }
     await syncCloud(true, oldPw); // 雲端仍是舊主密碼加密：用舊密碼解開後，改以新主密碼寫回
-    toast('主密碼已變更');
+    toast(hadBio ? '主密碼已變更，請重新啟用 Face ID' : '主密碼已變更');
   };
   $('wipeBtn').onclick = () => {
     if (!confirm('這會刪除「這台裝置」上的所有帳號密碼與連結設定（Google 雲端上的資料不會被刪除）。確定嗎？')) return;
     if (prompt('請輸入「刪除」以確認：') !== '刪除') return;
-    [STORE_KEY, LINK_KEY, LAST_SYNC_KEY].forEach(k => localStorage.removeItem(k));
+    [STORE_KEY, LINK_KEY, LAST_SYNC_KEY, BIO_KEY].forEach(k => localStorage.removeItem(k));
     token = null; folderId = null; lock(); toast('已清除');
   };
 
