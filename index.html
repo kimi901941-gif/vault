@@ -43,8 +43,19 @@
   .chip { padding:6px 12px; border-radius:16px; font-size:15px; }
   .chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
   .chip .n { opacity:.7; margin-left:4px; }
-  .cat-h { font-size:16px; font-weight:600; color:var(--muted); margin:18px 4px 8px; }
-  .cat-h:first-child { margin-top:4px; }
+  .cat { margin-bottom:10px; }
+  .cat > summary { list-style:none; display:flex; align-items:center; gap:10px; padding:14px 16px; cursor:pointer;
+    background:#fff; border:1px solid var(--line); border-radius:12px; font-size:18px; font-weight:600; }
+  .cat > summary::-webkit-details-marker { display:none; }
+  .cat > summary::after { content:'▸'; margin-left:auto; color:var(--muted); transition:transform .15s; }
+  .cat[open] > summary::after { transform:rotate(90deg); }
+  .cat[open] > summary { margin-bottom:8px; background:#eef3ff; border-color:#c9d8ff; }
+  .cat .ccount { font-size:15px; font-weight:400; color:var(--muted); }
+  .cat > .grp { margin-left:6px; }
+  .grp > summary { flex-wrap:nowrap !important; }
+  .grp .gname, .grp .gcount { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .grp .gcount { flex-shrink:2; }
+  .grp summary button { flex-shrink:0; }
   .grp { border:1px solid var(--line); border-radius:10px; background:#fff; margin-bottom:8px; }
   .grp > summary { list-style:none; display:flex; align-items:center; gap:8px; padding:12px 14px; cursor:pointer; flex-wrap:wrap; }
   .grp > summary::-webkit-details-marker { display:none; }
@@ -75,18 +86,18 @@
 <body>
 <div class="wrap">
   <h1>🔐 密碼保管箱</h1>
-  <div class="sub">所有資料以主密碼加密（AES-256-GCM）後才存放。同步到 Google 雲端硬碟的也只有加密後的資料，沒有主密碼誰都打不開。</div>
+  <div class="sub">資料全部加密，沒有主密碼誰都打不開。</div>
 
   <!-- 首次設定 -->
   <div id="setupView" class="card hidden">
     <div id="setupCloudBox" style="border-bottom:1px solid var(--line);margin-bottom:16px;padding-bottom:16px">
       <b>已經在其他裝置用過？</b>
-      <div class="sub" style="margin:4px 0 10px">登入同一個 Google 帳號，輸入原本的主密碼，就會載入資料並開始自動同步。</div>
+      <div style="height:10px"></div>
       <button class="primary" id="setupCloudBtn">☁️ 從 Google 雲端硬碟載入</button>
       <button class="link hidden" id="setupClientIdBtn">設定 Google 用戶端 ID</button>
     </div>
     <h3 style="margin-top:0">第一次使用：建立主密碼</h3>
-    <div class="sub" style="margin-bottom:0">主密碼用來加密所有帳號密碼。<b>忘記主密碼將無法復原資料</b>，請務必記住。</div>
+    <div class="sub" style="margin-bottom:0"><b>忘記主密碼將無法復原資料。</b></div>
     <label>主密碼（至少 8 個字元）</label>
     <input id="setupPw1" type="password" autocomplete="new-password">
     <label>再次輸入主密碼</label>
@@ -123,7 +134,7 @@
           <datalist id="siteList"></datalist></div>
         <div><label>類別 *</label><select id="fCat"></select></div>
       </div>
-      <label>帳號名稱（選填，同一群組有多個帳號時用來分辨）</label>
+      <label>帳號名稱（選填）</label>
       <input id="fLabel" placeholder="例如：個人、工作用、薪轉戶、老婆的">
       <label>網址</label><input id="fUrl" placeholder="https://" inputmode="url">
       <label>帳號 *</label><input id="fUser" autocomplete="off" autocapitalize="off">
@@ -154,19 +165,13 @@
         <button id="unlinkBtn" class="hidden danger">取消連結</button>
         <button class="link hidden" id="clientIdBtn">設定 Google 用戶端 ID</button>
       </div>
-      <div class="tip">・電腦、手機都打開這個網址並連結同一個 Google 帳號，資料就會互相同步。<br>
-        ・<b>解鎖時</b>、<b>每次儲存</b>、<b>切回這個畫面時</b>（以及開著時每分鐘）都會雙向同步，各裝置的新增、修改、刪除會自動合併。<br>
-        ・資料放在雲端硬碟的「密碼保管箱」資料夾：<code>password-vault-latest.json</code>（最新）＋ 每日版本（保留 30 天）。<br>
-        ・本程式只能存取它自己建立的檔案，看不到你雲端硬碟裡的其他東西。</div>
     </div>
 
     <div class="card hidden" id="bioCard">
       <h3 style="margin-top:0">🙂 Face ID／指紋解鎖</h3>
       <div id="bioStatus" class="sub" style="margin-bottom:10px"></div>
       <div class="row"><button class="primary" id="bioBtn">啟用 Face ID 解鎖</button></div>
-      <div class="tip">・只對「這台裝置」有效，每台手機或電腦要各自啟用。需要 iPhone iOS 18 以上，或支援 Windows Hello 的電腦。<br>
-        ・Face ID 認不出時，可改輸入手機解鎖密碼，所以知道你手機密碼的人也能打開。<br>
-        ・主密碼仍要記住：換手機或變更主密碼後，要用主密碼解鎖再重新啟用。</div>
+      <div class="tip">每台裝置要各自啟用（iPhone 需 iOS 18 以上）。</div>
     </div>
 
     <div class="card">
@@ -177,7 +182,7 @@
         <span class="grow"></span>
         <button class="danger" id="wipeBtn">清除這台裝置的資料</button>
       </div>
-      <div class="tip">・閒置 5 分鐘（或切到背景超過 5 分鐘）會自動鎖定。<br>・備份檔是加密的，還原時需要當時的主密碼。</div>
+      <div class="tip">閒置 5 分鐘會自動鎖定。</div>
     </div>
   </div>
 </div>
@@ -413,9 +418,8 @@
   function updateOffsiteUI(error) {
     const last = +localStorage.getItem(LAST_SYNC_KEY) || 0;
     const lastTxt = last ? new Date(last).toLocaleString('zh-TW') : '尚未同步';
-    const s = linked() ? '已連結 Google 雲端硬碟（資料夾「密碼保管箱」），會自動同步。'
-                       : '尚未連結。連結後，電腦和手機的資料就會互相同步。';
-    $('offsiteStatus').innerHTML = `${s}<br>最後同步：${lastTxt}${error ? `<br><span style="color:var(--danger)">${esc(error)}</span>` : ''}`;
+    const s = linked() ? '✅ 已連結，會自動同步。' : '尚未連結。';
+    $('offsiteStatus').innerHTML = `${s}　最後同步：${lastTxt}${error ? `<br><span style="color:var(--danger)">${esc(error)}</span>` : ''}`;
     $('syncState').textContent = linked() ? (error ? '⚠️ 未同步' : (last ? '☁️ 已同步' : '')) : '';
     $('linkBtn').classList.toggle('hidden', linked());
     $('syncNowBtn').classList.toggle('hidden', !linked());
@@ -424,8 +428,8 @@
     $('setupClientIdBtn').classList.toggle('hidden', !!GOOGLE_CLIENT_ID);
     const stale = entries.length && (!last || Date.now() - last > REMIND_DAYS * 864e5);
     $('backupWarn').classList.toggle('hidden', !stale);
-    if (stale) $('backupWarn').innerHTML = `⚠️ ${last ? `已超過 ${REMIND_DAYS} 天沒有同步到雲端` : '你的資料還沒有任何雲端備份'}，只存在這台裝置上。` +
-      (linked() ? ' <button id="warnSyncBtn">立即同步</button>' : ' 請在下方「連結 Google 雲端硬碟」。');
+    if (stale) $('backupWarn').innerHTML = `⚠️ ${last ? `已 ${REMIND_DAYS} 天以上未同步` : '尚未備份到雲端'}` +
+      (linked() ? ' <button id="warnSyncBtn">立即同步</button>' : '，請在下方連結 Google 雲端硬碟。');
     const wb = $('warnSyncBtn'); if (wb) wb.onclick = () => $('syncNowBtn').click();
   }
 
@@ -457,7 +461,7 @@
   }
   function lock() {
     key = null; salt = null; entries = []; deleted = []; pwChanged = 0; editingId = null; sessionPw = null; bioPending = null;
-    $('syncPromptBtn').classList.add('hidden'); updateBioUI();
+    $('syncPromptBtn').classList.add('hidden'); updateBioUI(); openCats.clear(); openGroups.clear(); catFilter = '全部';
     $('list').innerHTML = ''; $('chips').innerHTML = ''; $('unlockPw').value = ''; $('unlockMsg').textContent = '';
     $('editCard').classList.add('hidden');
     clearTimeout(lockTimer);
@@ -504,7 +508,7 @@
   const groupKey = (cat, site) => cat + '|' + site.trim().toLowerCase();
 
   let catFilter = '全部';
-  const openGroups = new Set();
+  const openGroups = new Set(), openCats = new Set(); // 類別預設收合，點了才展開
 
   function render() {
     updateOffsiteUI();
@@ -539,7 +543,9 @@
     for (const c of sortCats([...tree.keys()])) {
       const groups = [...tree.get(c).entries()].sort((a, b) => a[1].name.localeCompare(b[1].name, 'zh-Hant'));
       const n = groups.reduce((s, [, g]) => s + g.items.length, 0);
-      html += `<div class="cat-h">${catIcon(c)} ${esc(c)}　<span style="font-weight:400">${groups.length} 個群組・${n} 個帳號</span></div>`;
+      const catOpen = q || catFilter !== '全部' || openCats.has(c);
+      html += `<details class="cat" data-cat="${esc(c)}"${catOpen ? ' open' : ''}>
+        <summary><span>${catIcon(c)} ${esc(c)}</span><span class="ccount">${n} 個帳號</span></summary>`;
       for (const [k, g] of groups) {
         g.items.sort((a, b) => (a.label || '').localeCompare(b.label || '', 'zh-Hant') || a.user.localeCompare(b.user));
         const open = q || openGroups.has(k);
@@ -560,6 +566,7 @@
           </div>`).join('')}
         </details>`;
       }
+      html += '</details>';
     }
     $('list').innerHTML = html;
   }
@@ -570,8 +577,9 @@
   });
   // 記住哪些群組是展開的（搜尋時一律展開，不記錄）
   $('list').addEventListener('toggle', ev => {
-    const d = ev.target; if (!d.classList?.contains('grp') || $('search').value.trim()) return;
-    d.open ? openGroups.add(d.dataset.key) : openGroups.delete(d.dataset.key);
+    const d = ev.target; if ($('search').value.trim() || catFilter !== '全部' && d.classList?.contains('cat')) return;
+    if (d.classList?.contains('grp')) d.open ? openGroups.add(d.dataset.key) : openGroups.delete(d.dataset.key);
+    else if (d.classList?.contains('cat')) d.open ? openCats.add(d.dataset.cat) : openCats.delete(d.dataset.cat);
   }, true);
 
   async function copy(text, label) {
@@ -681,7 +689,7 @@
     if (!d.site || !d.user || !d.pass) { $('editMsg').textContent = '群組、帳號、密碼為必填。'; return; }
     if (!d.cat || d.cat === '__new') d.cat = OTHER;
     const now = Date.now();
-    openGroups.add(groupKey(d.cat, d.site));
+    openGroups.add(groupKey(d.cat, d.site)); openCats.add(d.cat);
     const e = editingId && entries.find(x => x.id === editingId);
     if (e) Object.assign(e, d, { updated: now });
     else entries.push({ id: crypto.randomUUID(), ...d, created: now, updated: now });
