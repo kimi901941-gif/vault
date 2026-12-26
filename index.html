@@ -466,6 +466,31 @@
     clearTimeout(lockTimer);
     updateOffsiteUI();
     show(loadBlob() ? 'lockView' : 'setupView');
+    checkUpdate();
+  }
+
+  // ---------- 自動更新 ----------
+  // 手機從主畫面開啟時常沿用舊頁面。比對伺服器的檔案時間，有新版就重新載入。
+  // 只在鎖定畫面且沒有正在解鎖時進行，避免打斷使用；本機資料不受影響。
+  let bioBusy = false;
+  const RELOAD_KEY = 'pwvault.reloadedFor';
+  const canReload = () => !key && !bioBusy && !$('lockView').classList.contains('hidden') &&
+    !$('unlockPw').value && $('unlockMsg').textContent !== '解鎖中…';
+  async function checkUpdate() {
+    if (!location.protocol.startsWith('http') || !canReload()) return;
+    try {
+      const url = location.href.split('#')[0];
+      const head = await fetch(url, { method: 'HEAD', cache: 'no-store' });
+      const latest = Date.parse(head.headers.get('Last-Modified'));
+      if (!head.ok || !(latest > Date.parse(document.lastModified))) return;
+      if (sessionStorage.getItem(RELOAD_KEY) === String(latest)) return; // 同一版只重新載入一次，避免無限重載
+      const page = await fetch(url, { cache: 'reload' }); // 順便換掉瀏覽器快取裡的舊檔
+      if (!page.ok) return;
+      await page.text();
+      if (!canReload()) return;
+      sessionStorage.setItem(RELOAD_KEY, String(latest));
+      location.reload();
+    } catch { /* 離線時沿用目前版本 */ }
   }
   function resetLockTimer() {
     lastActive = Date.now();
@@ -753,7 +778,8 @@
 
   // 切回畫面時：在背景太久就鎖定，否則同步其他裝置的變更；開著時每分鐘同步一次
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden || !key) return;
+    if (document.hidden) return;
+    if (!key) { checkUpdate(); return; }
     if (Date.now() - lastActive > AUTO_LOCK_MS) { lock(); return; }
     syncCloud(false);
   });
@@ -825,7 +851,7 @@
   };
   $('bioUnlockBtn').onclick = () => {
     const bio = loadBio(), blob = loadBlob(); if (!bio || !blob) return lock();
-    $('unlockMsg').textContent = '';
+    $('unlockMsg').textContent = ''; bioBusy = true;
     bioGet(unb64(bio.id), unb64(bio.salt)).then(async cred => {
       const o = prfFirst(cred); if (!o) throw new Error('沒有取得金鑰');
       $('unlockMsg').textContent = '解鎖中…';
@@ -839,7 +865,8 @@
       show('mainView'); render(); resetLockTimer();
       // Google 登入視窗必須由點擊開啟；刷臉後已不在點擊當下，所以給一個同步按鈕
       if (linked()) { if (hasToken()) syncCloud(false, pw); else $('syncPromptBtn').classList.remove('hidden'); }
-    }).catch(err => { $('unlockMsg').textContent = bioErr(err) + ' 也可以輸入主密碼解鎖。'; });
+    }).catch(err => { $('unlockMsg').textContent = bioErr(err) + ' 也可以輸入主密碼解鎖。'; })
+    .finally(() => { bioBusy = false; });
   };
   $('syncPromptBtn').onclick = () => {
     $('syncPromptBtn').classList.add('hidden');
