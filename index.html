@@ -52,12 +52,11 @@
   .cat[open] > summary { margin-bottom:8px; background:#eef3ff; border-color:#c9d8ff; }
   .cat .ccount { font-size:15px; font-weight:400; color:var(--muted); }
   .cat > .grp { margin-left:6px; }
-  .grp > summary { flex-wrap:nowrap !important; }
-  .grp .gname, .grp .gcount { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .grp .gcount { flex-shrink:2; }
+  .grp .gtext { flex:1; min-width:0; display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; }
+  .grp .gname, .grp .gcount { min-width:0; overflow-wrap:anywhere; }
   .grp summary button { flex-shrink:0; }
   .grp { border:1px solid var(--line); border-radius:10px; background:#fff; margin-bottom:8px; }
-  .grp > summary { list-style:none; display:flex; align-items:center; gap:8px; padding:12px 14px; cursor:pointer; flex-wrap:wrap; }
+  .grp > summary { list-style:none; display:flex; align-items:center; gap:8px; padding:12px 14px; cursor:pointer; }
   .grp > summary::-webkit-details-marker { display:none; }
   .grp > summary::before { content:'▸'; color:var(--muted); transition:transform .15s; }
   .grp[open] > summary::before { transform:rotate(90deg); }
@@ -551,7 +550,7 @@
         const open = q || openGroups.has(k);
         const hint = g.items.length === 1 ? esc(g.items[0].label || g.items[0].user) : `${g.items.length} 個帳號`;
         html += `<details class="grp" data-key="${esc(k)}" data-cat="${esc(c)}" data-site="${esc(g.name)}"${open ? ' open' : ''}>
-          <summary><span class="gname">${esc(g.name)}</span><span class="gcount">${hint}</span><span class="grow"></span>
+          <summary><span class="gtext"><span class="gname">${esc(g.name)}</span><span class="gcount">${hint}</span></span>
             <button data-act="addTo">＋ 帳號</button><button data-act="rename">改名</button></summary>
           ${g.items.map(e => `
           <div class="acct" data-id="${e.id}">
